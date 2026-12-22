@@ -1,8 +1,8 @@
 {
   "index": "HSBIO",
   "as_of_constituents": "2026-12-22",
-  "updated_at_hkt": "2026-12-22 17:54:04 HKT",
-  "flows_loaded": false,
+  "updated_at_hkt": "2026-12-22 18:01:12 HKT",
+  "flows_loaded": true,
   "summary": {
     "total_constituents": 9,
     "valid_stocks": 9,
@@ -13,8 +13,8 @@
     "weighted_chg_1d": -0.18,
     "weighted_chg_5d": 6.47,
     "weighted_chg_20d": 16.23,
-    "weighted_flow5": null,
-    "weighted_flow20": null
+    "weighted_flow5": 11.6,
+    "weighted_flow20": -10.1
   },
   "rows": [
     {
@@ -29,8 +29,8 @@
       "ma20_bias": 5.84,
       "vol_ratio": 0.79,
       "sata_score": 75.0,
-      "flow5": null,
-      "flow20": null,
+      "flow5": 8.9,
+      "flow20": -2.1,
       "breakout_20d": false,
       "signal": "RESONANCE_BUY",
       "data_ok": true
@@ -47,8 +47,8 @@
       "ma20_bias": 10.63,
       "vol_ratio": 1.5,
       "sata_score": 100.0,
-      "flow5": null,
-      "flow20": null,
+      "flow5": 14.3,
+      "flow20": -18.1,
       "breakout_20d": true,
       "signal": "RESONANCE_BUY",
       "data_ok": true
@@ -117,7 +117,7 @@
       "chg_5d": 10.5,
       "chg_20d": 14.31,
       "ma20_bias": 8.1,
-      "vol_ratio": 1.11,
+      "vol_ratio": 1.1,
       "sata_score": 75.0,
       "flow5": null,
       "flow20": null,
