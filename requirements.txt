@@ -1,0 +1,17 @@
+# 行情與港股通／成分股資料抓取
+yfinance>=0.2.40
+akshare>=1.14.0
+requests>=2.31.0
+beautifulsoup4>=4.12.0
+lxml>=5.2.0
+
+# 資料處理與量化指標計算
+pandas>=2.2.0
+numpy>=1.26.0
+scipy>=1.13.0
+
+# Excel 讀取（例如恒生指數／HSBIO 成分股 Excel 檔）
+openpyxl>=3.1.2
+
+# 時區處理（確保 HKT / Asia/Hong_Kong 時間戳記準確）
+pytz>=2024.1
