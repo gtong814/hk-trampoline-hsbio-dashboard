@@ -74,8 +74,19 @@ def load_flow_map() -> dict[str, tuple[float | None, float | None]]:
         return {}
     try:
         raw = json.loads(FLOWS_JSON.read_text(encoding="utf-8"))
-        items = raw if isinstance(raw, list) else (raw.get("rows") or raw.get("stocks") or raw.get("items") or [])
         flow_map: dict[str, tuple[float | None, float | None]] = {}
+
+        if isinstance(raw, dict) and not any(k in raw for k in ("rows", "stocks", "items")):
+            for code_key, item in raw.items():
+                if not isinstance(item, dict):
+                    continue
+                c4 = normalize_code_4(code_key)
+                f5 = to_float(item.get("flow5") if "flow5" in item else item.get("flow_5d"))
+                f20 = to_float(item.get("flow20") if "flow20" in item else item.get("flow_20d"))
+                flow_map[c4] = (f5, f20)
+            return flow_map
+
+        items = raw if isinstance(raw, list) else (raw.get("rows") or raw.get("stocks") or raw.get("items") or [])
         for item in items:
             if not isinstance(item, dict):
                 continue
