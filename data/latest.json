@@ -1,0 +1,23 @@
+{
+  "updated_at": "2026-12-22 HKT",
+  "meta": {
+    "env_label": "測試資料（待接爬蟲）",
+    "stage4_pct": 0,
+    "stage2_pct": 100
+  },
+  "stocks": [
+    {
+      "code": "01177",
+      "name": "中國生物製藥",
+      "close": 6.46,
+      "chg_pct": 2.05,
+      "stage": "Stage 2A",
+      "bias50": 4.2,
+      "bias200": 12.5,
+      "vol_ratio": 1.6,
+      "flow5": 1.2,
+      "flow20": 3.4,
+      "score": 82
+    }
+  ]
+}
