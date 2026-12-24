@@ -19,17 +19,33 @@ OUT_PATH = DATA_DIR / "hsbio_dashboard.json"
 CONSTITUENTS_CSV = DATA_DIR / "hsbio_constituents.csv"
 FLOWS_JSON = DATA_DIR / "radar_flows.json"
 
-# 預設成分股清單（若 repo 有 data/hsbio_constituents.csv 會優先改用 CSV）
+# 預設成分股清單（含原名單 + 圖片 CXO / 創新藥名單；若 repo 有 CSV 會優先改用）
 DEFAULT_CONSTITUENTS: list[dict[str, Any]] = [
-    {"code_4": "1177", "name": "中國生物製藥", "weight_pct": 8.0},
-    {"code_4": "2269", "name": "藥明生物", "weight_pct": 8.0},
-    {"code_4": "3692", "name": "翰森製藥", "weight_pct": 6.5},
-    {"code_4": "1066", "name": "石藥集團", "weight_pct": 5.5},
-    {"code_4": "2359", "name": "藥明康德", "weight_pct": 5.5},
-    {"code_4": "2268", "name": "藥明合聯", "weight_pct": 4.5},
-    {"code_4": "0241", "name": "阿里健康", "weight_pct": 4.5},
-    {"code_4": "6855", "name": "亞盛醫藥", "weight_pct": 3.0},
-    {"code_4": "2228", "name": "晶泰控股", "weight_pct": 3.0},
+    # 原預設成分股
+    {"code_4": "1177", "name": "中國生物製藥", "weight_pct": 8.0, "category": "INNOVATION"},
+    {"code_4": "2269", "name": "藥明生物", "weight_pct": 8.0, "category": "CXO"},
+    {"code_4": "3692", "name": "翰森製藥", "weight_pct": 6.5, "category": "INNOVATION"},
+    {"code_4": "1066", "name": "石藥集團", "weight_pct": 5.5, "category": "LEGACY"},
+    {"code_4": "2359", "name": "藥明康德", "weight_pct": 5.5, "category": "CXO"},
+    {"code_4": "2268", "name": "藥明合聯", "weight_pct": 4.5, "category": "CXO"},
+    {"code_4": "0241", "name": "阿里健康", "weight_pct": 4.5, "category": "CORE"},
+    {"code_4": "6855", "name": "亞盛醫藥", "weight_pct": 3.0, "category": "CORE"},
+    {"code_4": "2228", "name": "晶泰控股", "weight_pct": 3.0, "category": "CORE"},
+    # 圖片新增：醫藥外包 (CXO)
+    {"code_4": "1548", "name": "金斯瑞生物", "weight_pct": 0.0, "category": "CXO"},
+    {"code_4": "6821", "name": "凱萊英", "weight_pct": 0.0, "category": "CXO"},
+    {"code_4": "3759", "name": "康龍化成", "weight_pct": 0.0, "category": "CXO"},
+    {"code_4": "6127", "name": "昭衍新藥", "weight_pct": 0.0, "category": "CXO"},
+    {"code_4": "3347", "name": "泰格醫藥", "weight_pct": 0.0, "category": "CXO"},
+    # 圖片新增：創新藥
+    {"code_4": "6160", "name": "百濟神州", "weight_pct": 0.0, "category": "INNOVATION"},
+    {"code_4": "6990", "name": "科倫博泰生物", "weight_pct": 0.0, "category": "INNOVATION"},
+    {"code_4": "1801", "name": "信達生物", "weight_pct": 0.0, "category": "INNOVATION"},
+    {"code_4": "1093", "name": "石藥集團", "weight_pct": 0.0, "category": "INNOVATION"},
+    {"code_4": "9995", "name": "榮昌生物", "weight_pct": 0.0, "category": "INNOVATION"},
+    {"code_4": "9926", "name": "康方生物", "weight_pct": 0.0, "category": "INNOVATION"},
+    {"code_4": "1276", "name": "恆瑞醫藥", "weight_pct": 0.0, "category": "INNOVATION"},
+    {"code_4": "1530", "name": "三生製藥", "weight_pct": 0.0, "category": "INNOVATION"},
 ]
 
 
@@ -48,6 +64,36 @@ def normalize_code_4(raw: Any) -> str:
     return (digits or "0").zfill(4)
 
 
+def dedupe_constituents(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    merged: dict[str, dict[str, Any]] = {}
+    order: list[str] = []
+    for row in rows:
+        code_4 = normalize_code_4(row.get("code_4"))
+        if code_4 == "0000":
+            continue
+        weight = to_float(row.get("weight_pct")) or 0.0
+        name = str(row.get("name") or code_4).strip()
+        category = str(row.get("category") or "CORE").strip() or "CORE"
+
+        if code_4 not in merged:
+            merged[code_4] = {
+                "code_4": code_4,
+                "name": name,
+                "weight_pct": weight,
+                "category": category,
+            }
+            order.append(code_4)
+        else:
+            existing = merged[code_4]
+            if weight > (existing["weight_pct"] or 0.0):
+                existing["weight_pct"] = weight
+                existing["name"] = name
+                existing["category"] = category
+            elif existing["name"] == code_4 and name != code_4:
+                existing["name"] = name
+    return [merged[c] for c in order]
+
+
 def load_constituents() -> list[dict[str, Any]]:
     if CONSTITUENTS_CSV.exists():
         try:
@@ -61,12 +107,14 @@ def load_constituents() -> list[dict[str, Any]]:
                     "code_4": code_4,
                     "name": str(r.get("name") or code_4).strip(),
                     "weight_pct": to_float(r.get("weight_pct") or r.get("weight")) or 0.0,
+                    "category": str(r.get("category") or "CORE").strip() or "CORE",
                 })
-            if rows:
-                return rows
+            deduped = dedupe_constituents(rows)
+            if deduped:
+                return deduped
         except Exception as exc:
             print(f"[WARN] 讀取 {CONSTITUENTS_CSV} 失敗，改用預設清單: {exc}")
-    return DEFAULT_CONSTITUENTS
+    return dedupe_constituents(DEFAULT_CONSTITUENTS)
 
 
 def load_flow_map() -> dict[str, tuple[float | None, float | None]]:
@@ -77,17 +125,16 @@ def load_flow_map() -> dict[str, tuple[float | None, float | None]]:
         flow_map: dict[str, tuple[float | None, float | None]] = {}
 
         if isinstance(raw, dict) and not any(k in raw for k in ("rows", "stocks", "items")):
-            for code_key, item in raw.items():
-                if not isinstance(item, dict):
-                    continue
-                c4 = normalize_code_4(code_key)
-                f5 = to_float(item.get("flow5") if "flow5" in item else item.get("flow_5d"))
-                f20 = to_float(item.get("flow20") if "flow20" in item else item.get("flow_20d"))
-                flow_map[c4] = (f5, f20)
-            return flow_map
+            iterable = [
+                {"code_4": code_key, **(item if isinstance(item, dict) else {})}
+                for code_key, item in raw.items()
+            ]
+        elif isinstance(raw, list):
+            iterable = raw
+        else:
+            iterable = raw.get("rows") or raw.get("stocks") or raw.get("items") or []
 
-        items = raw if isinstance(raw, list) else (raw.get("rows") or raw.get("stocks") or raw.get("items") or [])
-        for item in items:
+        for item in iterable:
             if not isinstance(item, dict):
                 continue
             c4 = normalize_code_4(item.get("code_4") or item.get("code") or item.get("ticker"))
@@ -111,16 +158,59 @@ def calc_pct_change(series: pd.Series, periods: int) -> float | None:
 
 
 def classify_signal(ma20_bias: float | None, vol_ratio: float | None, breakout_20d: bool, sata: float) -> str:
-    if breakout_20d and (vol_ratio or 0) >= 1.5 and sata >= 65:
+    if breakout_20d and (vol_ratio or 0.0) >= 1.5 and sata >= 65:
         return "STRONG_BREAKOUT"
-    if ma20_bias is not None and ma20_bias >= 0 and sata >= 55:
+    if ma20_bias is not None and ma20_bias > 0 and sata >= 55:
         return "RESONANCE_BUY"
     if ma20_bias is not None and ma20_bias >= 0:
         return "WATCH"
     return "WEAK"
 
 
-def compute_row(item: dict[str, Any], flow_map: dict[str, tuple[float | None, float | None]]) -> dict[str, Any]:
+def fetch_batch_history(tickers: list[str]) -> dict[str, pd.DataFrame]:
+    if not tickers:
+        return {}
+    try:
+        data = yf.download(
+            tickers=tickers,
+            period="6mo",
+            interval="1d",
+            group_by="ticker",
+            threads=True,
+            progress=False,
+            auto_adjust=True,
+        )
+    except Exception as exc:
+        print(f"[WARN] 批次抓取 yfinance 失敗: {exc}")
+        return {}
+
+    result: dict[str, pd.DataFrame] = {}
+    if data is None or data.empty:
+        return result
+
+    if len(tickers) == 1:
+        t = tickers[0]
+        df = data.copy()
+        if isinstance(df.columns, pd.MultiIndex):
+            df.columns = df.columns.get_level_values(0)
+        result[t] = df.dropna(how="all")
+        return result
+
+    if isinstance(data.columns, pd.MultiIndex):
+        lvl0 = set(data.columns.get_level_values(0))
+        for t in tickers:
+            if t in lvl0:
+                df = data[t]
+                if isinstance(df, pd.DataFrame):
+                    result[t] = df.dropna(how="all")
+    return result
+
+
+def compute_row(
+    item: dict[str, Any],
+    flow_map: dict[str, tuple[float | None, float | None]],
+    hist: pd.DataFrame | None,
+) -> dict[str, Any]:
     code_4 = normalize_code_4(item["code_4"])
     code_5 = code_4.zfill(5)
     yf_ticker = f"{code_4}.HK"
@@ -130,6 +220,7 @@ def compute_row(item: dict[str, Any], flow_map: dict[str, tuple[float | None, fl
         "code_4": code_4,
         "code_5": code_5,
         "name": item["name"],
+        "category": item.get("category") or "CORE",
         "weight_pct": to_float(item.get("weight_pct")),
         "close": None,
         "chg_1d": None,
@@ -145,15 +236,11 @@ def compute_row(item: dict[str, Any], flow_map: dict[str, tuple[float | None, fl
         "data_ok": False,
     }
 
-    try:
-        hist = yf.download(yf_ticker, period="6mo", interval="1d", progress=False, auto_adjust=True)
-        if hist is None or hist.empty:
-            return base_row
-        if isinstance(hist.columns, pd.MultiIndex):
-            hist.columns = hist.columns.get_level_values(0)
+    if hist is None or hist.empty or "Close" not in hist.columns:
+        return base_row
 
+    try:
         close = hist["Close"].dropna()
-        vol = hist["Volume"].dropna() if "Volume" in hist.columns else pd.Series(dtype=float)
         if len(close) < 21:
             return base_row
 
@@ -169,13 +256,14 @@ def compute_row(item: dict[str, Any], flow_map: dict[str, tuple[float | None, fl
         breakout_20d = bool(last_close is not None and prev_20_high is not None and last_close > prev_20_high)
 
         vol_ratio = None
-        if len(vol) >= 21:
-            avg_vol20 = to_float(vol.iloc[-21:-1].mean())
-            last_vol = to_float(vol.iloc[-1])
-            if avg_vol20 and avg_vol20 > 0 and last_vol is not None:
-                vol_ratio = last_vol / avg_vol20
+        if "Volume" in hist.columns:
+            vol = hist["Volume"].reindex(close.index).dropna()
+            if len(vol) >= 21:
+                avg_vol20 = to_float(vol.iloc[-21:-1].mean())
+                last_vol = to_float(vol.iloc[-1])
+                if avg_vol20 and avg_vol20 > 0 and last_vol is not None:
+                    vol_ratio = last_vol / avg_vol20
 
-        # 簡化 SATA 0-100 骨架分數（可依你的策略權重微調）
         score = 40.0
         if ma20_bias is not None and ma20_bias > 0:
             score += 20.0
@@ -232,21 +320,31 @@ def main() -> None:
     constituents = load_constituents()
     flow_map = load_flow_map()
 
-    rows = [compute_row(item, flow_map) for item in constituents]
+    tickers = [f"{normalize_code_4(c['code_4'])}.HK" for c in constituents]
+    hist_map = fetch_batch_history(tickers)
+
+    rows = [
+        compute_row(item, flow_map, hist_map.get(f"{normalize_code_4(item['code_4'])}.HK"))
+        for item in constituents
+    ]
     valid_rows = [r for r in rows if r.get("data_ok")]
 
-    above_ma20_count = sum(1 for r in valid_rows if (to_float(r.get("ma20_bias")) or -999) > 0)
+    above_ma20_count = sum(1 for r in valid_rows if (to_float(r.get("ma20_bias")) or -999.0) > 0)
     breakout_20d_count = sum(1 for r in valid_rows if r.get("breakout_20d"))
     sata_vals = [to_float(r.get("sata_score")) for r in valid_rows if to_float(r.get("sata_score")) is not None]
     avg_sata = round(float(np.mean(sata_vals)), 1) if sata_vals else None
 
-    w_flow5 = weighted_avg(rows, "flow5")
-    w_flow20 = weighted_avg(rows, "flow20")
-    flows_loaded = any(r.get("flow5") is not None or r.get("flow20") is not None for r in rows)
+    flows_loaded = any(r.get("flow5") is not None or r.get("flow20") is not None for r in valid_rows)
+
+    constituents_as_of = (
+        datetime.fromtimestamp(CONSTITUENTS_CSV.stat().st_mtime, tz=HKT).strftime("%Y-%m-%d")
+        if CONSTITUENTS_CSV.exists()
+        else now_hkt.strftime("%Y-%m-%d")
+    )
 
     payload = {
         "index": "HSBIO",
-        "as_of_constituents": now_hkt.strftime("%Y-%m-%d"),
+        "as_of_constituents": constituents_as_of,
         "updated_at_hkt": now_hkt.strftime("%Y-%m-%d %H:%M:%S HKT"),
         "flows_loaded": flows_loaded,
         "summary": {
@@ -259,8 +357,8 @@ def main() -> None:
             "weighted_chg_1d": weighted_avg(valid_rows, "chg_1d"),
             "weighted_chg_5d": weighted_avg(valid_rows, "chg_5d"),
             "weighted_chg_20d": weighted_avg(valid_rows, "chg_20d"),
-            "weighted_flow5": w_flow5,
-            "weighted_flow20": w_flow20,
+            "weighted_flow5": weighted_avg(valid_rows, "flow5"),
+            "weighted_flow20": weighted_avg(valid_rows, "flow20"),
         },
         "rows": rows,
     }
